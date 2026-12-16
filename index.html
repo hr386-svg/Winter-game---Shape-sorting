@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shape Sort - Winter Game</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(160deg, #0f172a 0%, #1e3a5f 45%, #0c4a6e 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    @keyframes snowfall {
+      0% { transform: translateY(-10vh) translateX(0); opacity: 0; }
+      15% { opacity: 0.85; }
+      85% { opacity: 0.85; }
+      100% { transform: translateY(105vh) translateX(25px); opacity: 0; }
+    }
+    .snowflake {
+      position: fixed;
+      top: -5vh;
+      color: rgba(255, 255, 255, 0.55);
+      pointer-events: none;
+      user-select: none;
+      z-index: 0;
+      animation: snowfall linear infinite;
+    }
+    @keyframes popScore {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.22); }
+      100% { transform: scale(1); }
+    }
+    .score-pop {
+      animation: popScore 0.35s ease-out;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased relative">
+  <!-- Decorative Snowflakes Container -->
+  <div id="snowContainer" aria-hidden="true"></div>
+
+  <div class="relative z-10 max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+    <!-- ==================== WELCOME / INSTRUCTIONS SCREEN ==================== -->
+    <section id="welcomeScreen" class="bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border border-sky-200/80 p-5 sm:p-8 max-w-3xl mx-auto">
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-bold uppercase tracking-wider mb-3 border border-sky-200">
+          ❄️ Geometry Adventure
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+          Shape Sort <span class="text-sky-600">– Winter Game</span>
+        </h1>
+        <p class="text-sm sm:text-base text-slate-600 mt-2">
+          Explore polygons on the snowy dotted grid across Bronze, Silver, and Gold challenges!
+        </p>
+      </div>
+
+      <!-- How to Play Instructions -->
+      <div class="bg-sky-50/90 border border-sky-200 rounded-2xl p-4 sm:p-5 mb-6 space-y-3">
+        <h2 class="text-sm sm:text-base font-bold text-sky-950 flex items-center gap-2">
+          <span>📘</span> How to Play
+        </h2>
+        <ul class="text-xs sm:text-sm text-slate-700 space-y-2 list-disc pl-5">
+          <li>
+            <strong>Recognize the Shape:</strong> Look closely at the polygon drawn on the <strong>dotted grid</strong> and count its sides.
+          </li>
+          <li>
+            <strong>Choose a Category:</strong> Select which of the 4 categories at the bottom it belongs to:
+            <em>Triangle (3 sides)</em>, <em>Quadrilateral (4 sides)</em>, <em>Pentagon &amp; Hexagon (5–6 sides)</em>, or <em>Other Polygons (7+ sides)</em>.
+            <span class="block text-sky-800 font-medium mt-0.5">Example: A shape with 4 sides belongs to the <strong>Quadrilateral</strong> option.</span>
+          </li>
+          <li>
+            <strong>Navigate &amp; Use Hints:</strong> Use <strong>Move Left</strong> and <strong>Move Right</strong> to browse all 10 shapes in each level. Need help? Click the <strong>Hint</strong> button at the top!
+          </li>
+          <li>
+            <strong>Scoring Rules:</strong>
+            <span class="inline-flex flex-wrap gap-2 mt-1">
+              <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-semibold">Correct Answer = +2 pts</span>
+              <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 font-semibold">Hint Used = +1 pt (on correct)</span>
+              <span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 font-semibold">Wrong Answer = 0 pts (-1 live)</span>
+            </span>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Name Input & Start -->
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5">
+        <label for="playerNameInput" class="block text-sm font-bold text-slate-800 mb-2">
+          Enter Your Name to Start Playing
+        </label>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input id="playerNameInput" type="text" maxlength="24" placeholder="Type your name here (e.g. Alex)" class="flex-1 px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <button id="startGameBtn" type="button" class="px-6 py-3 rounded-xl bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-700 hover:to-blue-700 text-white font-bold shadow-md transition active:scale-95">
+            Enter Game ❄️
+          </button>
+        </div>
+        <p id="nameErrorMsg" class="hidden text-xs font-semibold text-rose-600 mt-2">
+          Please type your name before entering the game!
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== MAIN GAME SCREEN ==================== -->
+    <section id="gameScreen" class="hidden space-y-4">
+      <!-- Top Bar: Player, Level Nav, Hint, Live Points, Scoreboard -->
+      <header class="bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-sky-200 p-3 sm:p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <!-- Title + Player -->
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl">❄️</span>
+            <div>
+              <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">Shape Sort – Winter Game</h1>
+              <p class="text-xs text-slate-500">Player: <strong id="playerNameDisplay" class="text-sky-700">Player</strong></p>
+            </div>
+          </div>
+
+          <!-- Top-side Hint Button + Live Points + Sound + Scoreboard -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="hintBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition active:scale-95">
+              💡 Hint <span class="text-[11px] font-semibold opacity-80">(1 pt)</span>
+            </button>
+
+            <div id="liveScoreBox" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900">
+              <span class="text-xs font-semibold">Live Points:</span>
+              <span id="liveScoreValue" class="text-sm sm:text-base font-extrabold text-emerald-700">0</span>
+            </div>
+
+            <button id="scoreboardNavBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition">
+              🏆 Scoreboard
+            </button>
+
+            <button id="muteBtn" type="button" class="px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition" title="Toggle Sound">
+              🔊
+            </button>
+          </div>
+        </div>
+
+      </header>
+
+      <!-- Hint Banner (Top side when activated) -->
+      <div id="hintBanner" class="hidden bg-amber-50 border border-amber-300 text-amber-950 rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium shadow-sm flex items-center justify-between gap-3">
+        <div>
+          <span class="font-bold">💡 Winter Hint:</span> <span id="hintText"></span>
+        </div>
+        <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-200/80 text-amber-900 shrink-0">Hint Active (1 pt)</span>
+      </div>
+
+      <!-- Main Game Card: Dotted Grid + Navigation + 4 Category Options -->
+      <div class="bg-white/95 backdrop-blur-md rounded-3xl shadow-xl border border-sky-200 p-4 sm:p-6">
+        <!-- Question Header + Move Left / Move Right Controls -->
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <button id="moveLeftBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">
+            ← Move Left
+          </button>
+
+          <div class="text-center">
+            <span id="questionBadge" class="inline-block px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-sky-100 text-sky-900 border border-sky-200">
+              Bronze &bull; Shape 1 / 10
+            </span>
+          </div>
+
+          <button id="moveRightBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-600 hover:bg-sky-700 text-white shadow-xs transition active:scale-95">
+            Move Right →
+          </button>
+        </div>
+
+        <!-- Question Dots Strip (Quick Jump 1-10) -->
+        <div id="questionDots" class="flex items-center justify-center gap-1.5 sm:gap-2 mb-4 flex-wrap"></div>
+
+        <!-- Dotted Grid SVG Stage -->
+        <div class="bg-gradient-to-b from-sky-50 to-indigo-50/70 rounded-2xl border-2 border-sky-200 p-3 sm:p-5 flex flex-col items-center justify-center mb-5">
+          <p class="text-xs sm:text-sm font-semibold text-slate-600 mb-2">
+            Count the sides of this polygon on the dotted grid and choose its category below:
+          </p>
+          <div class="w-full max-w-[320px] aspect-square bg-white rounded-2xl border border-sky-200 shadow-inner p-2">
+            <svg id="gridSvg" viewBox="0 0 300 300" class="w-full h-full select-none" aria-label="Dotted Grid Polygon"></svg>
+          </div>
+        </div>
+
+        <!-- Feedback Banner -->
+        <div id="answerFeedback" class="hidden mb-4 px-4 py-3 rounded-2xl text-xs sm:text-sm font-semibold border text-center"></div>
+
+        <!-- 4 Category Options -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="optionsGrid">
+          <button type="button" data-cat="triangle" class="option-btn flex flex-col items-center justify-center p-3.5 rounded-2xl border-2 border-sky-200 bg-sky-50/60 hover:bg-sky-100 hover:border-sky-400 transition active:scale-95">
+            <span class="text-2xl mb-1">🔺</span>
+            <span class="font-bold text-sm text-slate-900">Triangle</span>
+            <span class="text-xs text-slate-500">3 sides</span>
+          </button>
+
+          <button type="button" data-cat="quadrilateral" class="option-btn flex flex-col items-center justify-center p-3.5 rounded-2xl border-2 border-indigo-200 bg-indigo-50/60 hover:bg-indigo-100 hover:border-indigo-400 transition active:scale-95">
+            <span class="text-2xl mb-1">🔷</span>
+            <span class="font-bold text-sm text-slate-900">Quadrilateral</span>
+            <span class="text-xs text-slate-500">4 sides</span>
+          </button>
+
+          <button type="button" data-cat="pentagon_hexagon" class="option-btn flex flex-col items-center justify-center p-3.5 rounded-2xl border-2 border-teal-200 bg-teal-50/60 hover:bg-teal-100 hover:border-teal-400 transition active:scale-95">
+            <span class="text-2xl mb-1">⬟</span>
+            <span class="font-bold text-sm text-slate-900">Pentagon &amp; Hexagon</span>
+            <span class="text-xs text-slate-500">5 or 6 sides</span>
+          </button>
+
+          <button type="button" data-cat="other" class="option-btn flex flex-col items-center justify-center p-3.5 rounded-2xl border-2 border-purple-200 bg-purple-50/60 hover:bg-purple-100 hover:border-purple-400 transition active:scale-95">
+            <span class="text-2xl mb-1">✳️</span>
+            <span class="font-bold text-sm text-slate-900">Other Polygons</span>
+            <span class="text-xs text-slate-500">7 or more sides</span>
+          </button>
+        </div>
+
+        <!-- Level Navigation Bar Below Options -->
+        <div class="mt-5 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 mr-1">Navigate Levels:</span>
+            <button id="tabBronze" type="button" class="level-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition" data-level="bronze">
+              🥉 Bronze
+            </button>
+            <button id="tabSilver" type="button" class="level-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition" data-level="silver">
+              🥈 Silver
+            </button>
+            <button id="tabGold" type="button" class="level-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition" data-level="gold">
+              🥇 Gold
+            </button>
+          </div>
+
+          <div id="levelProgressText" class="text-xs font-semibold text-slate-500">
+            Question 1 of 10 &bull; 0/10 Answered
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== FINAL SCOREBOARD SCREEN ==================== -->
+    <section id="scoreboardScreen" class="hidden bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border border-sky-200 p-5 sm:p-8 max-w-3xl mx-auto">
+      <div class="text-center mb-6">
+        <div class="text-4xl mb-2">🏆❄️</div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Final Scoreboard</h2>
+        <p class="text-sm text-slate-600 mt-1">
+          Great effort, <strong id="scorePlayerName" class="text-sky-700">Player</strong>! Here are your points across all 3 levels.
+        </p>
+      </div>
+
+      <!-- Total Score Highlight -->
+      <div class="bg-gradient-to-r from-sky-600 to-indigo-600 rounded-2xl p-5 text-white text-center mb-6 shadow-md">
+        <div class="text-xs font-bold uppercase tracking-wider text-sky-100">Total Live Score</div>
+        <div id="totalScoreDisplay" class="text-4xl sm:text-5xl font-extrabold mt-1">0</div>
+        <div class="text-xs text-sky-100 mt-1">Max possible: 60 points (20 pts per level)</div>
+      </div>
+
+      <!-- 3-Level Breakdown + Direct Level Navigation -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <!-- Bronze Card -->
+        <div class="rounded-2xl border-2 border-amber-300 bg-amber-50/70 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-extrabold text-amber-900">🥉 Bronze</span>
+              <span id="bronzeDoneBadge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-200 text-amber-900">0/10</span>
+            </div>
+            <div class="text-2xl font-extrabold text-amber-800"><span id="bronzePoints">0</span> <span class="text-xs font-semibold">pts</span></div>
+            <p class="text-xs text-amber-700 mt-1">Correct: <span id="bronzeCorrect">0</span>/10</p>
+          </div>
+          <button type="button" data-go-level="bronze" class="go-level-btn mt-4 w-full py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition active:scale-95">
+            Play / Review Bronze
+          </button>
+        </div>
+
+        <!-- Silver Card -->
+        <div class="rounded-2xl border-2 border-slate-300 bg-slate-50 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-extrabold text-slate-800">🥈 Silver</span>
+              <span id="silverDoneBadge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-800">0/10</span>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-800"><span id="silverPoints">0</span> <span class="text-xs font-semibold">pts</span></div>
+            <p class="text-xs text-slate-600 mt-1">Correct: <span id="silverCorrect">0</span>/10</p>
+          </div>
+          <button type="button" data-go-level="silver" class="go-level-btn mt-4 w-full py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold transition active:scale-95">
+            Play / Review Silver
+          </button>
+        </div>
+
+        <!-- Gold Card -->
+        <div class="rounded-2xl border-2 border-yellow-400 bg-yellow-50/70 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-extrabold text-yellow-900">🥇 Gold</span>
+              <span id="goldDoneBadge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-yellow-200 text-yellow-900">0/10</span>
+            </div>
+            <div class="text-2xl font-extrabold text-yellow-800"><span id="goldPoints">0</span> <span class="text-xs font-semibold">pts</span></div>
+            <p class="text-xs text-yellow-700 mt-1">Correct: <span id="goldCorrect">0</span>/10</p>
+          </div>
+          <button type="button" data-go-level="gold" class="go-level-btn mt-4 w-full py-2 rounded-xl bg-yellow-600 hover:bg-yellow-700 text-white text-xs font-bold transition active:scale-95">
+            Play / Review Gold
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button id="backToGameBtn" type="button" class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold transition active:scale-95">
+          ← Back to Current Level
+        </button>
+        <button id="resetAllBtn" type="button" class="px-5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-sm font-bold transition active:scale-95">
+          🔄 Restart New Game
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ==================== POLYGON LEVELS DATA (10x10 Dotted Grid: coords 0..8) ====================
+    // Category is automatically derived from points.length:
+    // 3 => 'triangle', 4 => 'quadrilateral', 5 or 6 => 'pentagon_hexagon', 7+ => 'other'
+    const LEVELS = {
+      bronze: {
+        label: 'Bronze',
+        badge: '🥉 Bronze (Foundational)',
+        shapes: [
+          { name: 'Equilateral-style Triangle', points: [[4,1],[1,7],[7,7]], hint: 'Count the corners: it has 3 straight sides and 3 vertices.' },
+          { name: 'Square', points: [[2,2],[6,2],[6,6],[2,6]], hint: 'Four equal sides meeting at right angles.' },
+          { name: 'Pentagon', points: [[4,1],[7,3],[6,7],[2,7],[1,3]], hint: 'Looks like a little winter house—count all 5 sides!' },
+          { name: 'Right Triangle', points: [[2,1],[2,7],[7,7]], hint: 'One corner forms a 90° L-shape. It has 3 sides.' },
+          { name: 'Rectangle', points: [[1,2],[7,2],[7,6],[1,6]], hint: 'Opposite sides are equal and parallel—4 sides total.' },
+          { name: 'Hexagon', points: [[3,1],[5,1],[7,4],[5,7],[3,7],[1,4]], hint: 'Just like a snowflake core! Count 6 sides around the edge.' },
+          { name: 'Octagon', points: [[3,1],[5,1],[7,3],[7,5],[5,7],[3,7],[1,5],[1,3]], hint: 'Think of a stop sign—count more than 6 sides (8 sides!).' },
+          { name: 'Isosceles Trapezoid', points: [[2,2],[6,2],[7,6],[1,6]], hint: 'One pair of parallel sides (top and bottom), 4 sides total.' },
+          { name: 'Tall Isosceles Triangle', points: [[4,0],[2,7],[6,7]], hint: 'A tall pointed winter pine tree shape—count 3 sides.' },
+          { name: 'Heptagon', points: [[4,1],[6,2],[7,4],[6,7],[2,7],[1,4],[2,2]], hint: 'Count carefully around the perimeter: it has 7 sides!' }
+        ]
+      },
+      silver: {
+        label: 'Silver',
+        badge: '🥈 Silver (Irregular)',
+        shapes: [
+          { name: 'Skewed Parallelogram', points: [[2,2],[7,1],[6,6],[1,7]], hint: 'Tilted like a slanted sled—opposite sides are parallel (4 sides).' },
+          { name: 'Obtuse Scalene Triangle', points: [[1,5],[4,3],[7,6]], hint: 'All three sides have different lengths and one wide angle. Count 3!' },
+          { name: 'Asymmetric Irregular Pentagon', points: [[2,1],[6,2],[7,5],[4,7],[1,4]], hint: 'Not symmetric, so count every corner one by one: 5 sides.' },
+          { name: 'Tilted Rhombus', points: [[4,1],[7,4],[4,7],[1,4]], hint: 'A diamond rotated on the grid—4 equal slanted sides.' },
+          { name: 'Irregular Nonagon (9 sides)', points: [[3,1],[6,1],[7,3],[6,5],[7,7],[4,7],[2,6],[1,4],[2,2]], hint: 'Lots of uneven edges! Count all 9 sides.' },
+          { name: 'Asymmetric Irregular Hexagon', points: [[2,1],[6,2],[7,5],[5,7],[1,6],[1,3]], hint: 'Uneven sides, with 6 vertices total.' },
+          { name: 'Skewed Kite', points: [[3,1],[6,3],[5,7],[2,4]], hint: 'Shaped like a tilted winter kite—4 sides.' },
+          { name: 'Tilted Acute Scalene Triangle', points: [[1,2],[7,4],[3,7]], hint: 'Rotated on the grid with 3 unequal sides.' },
+          { name: 'Concave Irregular Pentagon', points: [[1,1],[7,1],[7,7],[4,4],[1,7]], hint: 'One corner dents inward! Count all 5 sides.' },
+          { name: 'Irregular Decagon (10 sides)', points: [[2,1],[5,1],[7,2],[7,4],[6,6],[4,7],[2,7],[1,5],[2,4],[1,2]], hint: 'More than 6 sides—trace around and count 10 vertices.' }
+        ]
+      },
+      gold: {
+        label: 'Gold',
+        badge: '🥇 Gold (Complex Irregular)',
+        shapes: [
+          { name: 'Dart (Concave Quadrilateral)', points: [[4,1],[7,7],[4,5],[1,7]], hint: 'Looks like an arrowhead! Even though it dents in, it has 4 sides.' },
+          { name: 'L-Shaped Irregular Hexagon', points: [[1,1],[4,1],[4,4],[7,4],[7,7],[1,7]], hint: 'An L-block shape—count every straight edge: 6 sides!' },
+          { name: 'T-Shaped Irregular Octagon', points: [[1,1],[7,1],[7,3],[5,3],[5,7],[3,7],[3,3],[1,3]], hint: 'A T-shape has 8 straight sides—more than 6!' },
+          { name: 'Ultra-Thin Slanted Triangle', points: [[1,1],[7,6],[2,4]], hint: 'Very narrow and tilted, but count the corners: only 3!' },
+          { name: 'Zigzag Concave Hexagon', points: [[1,2],[4,1],[7,2],[5,4],[7,7],[1,6]], hint: 'Indented on the right side—count 6 vertices carefully.' },
+          { name: 'Cross Dodecagon (12 sides)', points: [[3,1],[5,1],[5,3],[7,3],[7,5],[5,5],[5,7],[3,7],[3,5],[1,5],[1,3],[3,3]], hint: 'A plus/cross shape! It has 12 sides (7 or more).' },
+          { name: 'Arrow Heptagon (7 sides)', points: [[4,1],[7,4],[5,4],[5,7],[3,7],[3,4],[1,4]], hint: 'An upward arrow—count all 7 straight edges.' },
+          { name: 'Chevron Quadrilateral', points: [[1,2],[4,4],[7,2],[4,7]], hint: 'A boomerang shape with 4 vertices and 4 sides.' },
+          { name: 'Crown Irregular Pentagon', points: [[1,2],[4,4],[7,2],[6,7],[2,7]], hint: 'A crown/bowl shape—count 5 corners!' },
+          { name: 'Asymmetric Hendecagon (11 sides)', points: [[1,1],[5,1],[5,2],[7,2],[7,5],[5,5],[5,7],[3,7],[3,5],[1,5],[2,3]], hint: 'A stepped complex polygon—trace carefully: 11 sides!' }
+        ]
+      }
+    };
+
+    const CATEGORY_NAMES = {
+      triangle: 'Triangle (3 sides)',
+      quadrilateral: 'Quadrilateral (4 sides)',
+      pentagon_hexagon: 'Pentagon & Hexagon (5–6 sides)',
+      other: 'Other Polygons (7+ sides)'
+    };
+
+    // ==================== STATE ====================
+    const state = {
+      playerName: '',
+      currentLevel: 'bronze',
+      currentIndex: 0,
+      liveScore: 0,
+      muted: false,
+      // Per-level question state: { answered: bool, selected: string|null, correct: bool, hintUsed: bool, pointsEarned: number }
+      progress: {
+        bronze: Array.from({ length: 10 }, () => ({ answered: false, selected: null, correct: false, hintUsed: false, pointsEarned: 0 })),
+        silver: Array.from({ length: 10 }, () => ({ answered: false, selected: null, correct: false, hintUsed: false, pointsEarned: 0 })),
+        gold: Array.from({ length: 10 }, () => ({ answered: false, selected: null, correct: false, hintUsed: false, pointsEarned: 0 }))
+      }
+    };
+
+    // ==================== AUDIO (Web Audio API) ====================
+    let audioCtx = null;
+    function playTone(freq, duration, type = 'sine', gainVal = 0.12) {
+      if (state.muted) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (_) {}
+    }
+
+    function playCorrectSound() {
+      playTone(587.33, 0.12, 'triangle', 0.14);
+      setTimeout(() => playTone(880, 0.22, 'triangle', 0.14), 90);
+    }
+
+    function playWrongSound() {
+      playTone(220, 0.18, 'sawtooth', 0.08);
+    }
+
+    function playClickSound() {
+      playTone(440, 0.05, 'sine', 0.05);
+    }
+
+    // ==================== HELPERS ====================
+    function getCategory(shape) {
+      const n = shape.points.length;
+      if (n === 3) return 'triangle';
+      if (n === 4) return 'quadrilateral';
+      if (n === 5 || n === 6) return 'pentagon_hexagon';
+      return 'other';
+    }
+
+    function spawnSnowflakes() {
+      const container = document.getElementById('snowContainer');
+      const flakes = ['❄', '❅', '❆', '•'];
+      for (let i = 0; i < 24; i++) {
+        const el = document.createElement('span');
+        el.className = 'snowflake';
+        el.textContent = flakes[i % flakes.length];
+        el.style.left = `${Math.random() * 100}vw`;
+        el.style.fontSize = `${10 + Math.random() * 14}px`;
+        el.style.animationDuration = `${7 + Math.random() * 9}s`;
+        el.style.animationDelay = `${-Math.random() * 10}s`;
+        container.appendChild(el);
+      }
+    }
+
+    function popLiveScore() {
+      const box = document.getElementById('liveScoreBox');
+      box.classList.remove('score-pop');
+      void box.offsetWidth;
+      box.classList.add('score-pop');
+    }
+
+    // ==================== RENDER DOTTED GRID & POLYGON ====================
+    function renderDottedGrid(shape) {
+      const svg = document.getElementById('gridSvg');
+      // 9x9 dots from index 0..8, padding 30, step 30 => 30..270
+      const pad = 30;
+      const step = 30;
+      let html = '';
+
+      // Subtle grid lines
+      for (let i = 0; i <= 8; i++) {
+        const p = pad + i * step;
+        html += `<line x1="${p}" y1="${pad}" x2="${p}" y2="${pad + 8 * step}" stroke="#f1f5f9" stroke-width="1" />`;
+        html += `<line x1="${pad}" y1="${p}" x2="${pad + 8 * step}" y2="${p}" stroke="#f1f5f9" stroke-width="1" />`;
+      }
+
+      // Polygon
+      const ptsStr = shape.points.map(([x, y]) => `${pad + x * step},${pad + y * step}`).join(' ');
+      html += `<polygon points="${ptsStr}" fill="rgba(14, 165, 233, 0.24)" stroke="#0284c7" stroke-width="3.5" stroke-linejoin="round" />`;
+
+      // Dotted grid points
+      for (let gx = 0; gx <= 8; gx++) {
+        for (let gy = 0; gy <= 8; gy++) {
+          const cx = pad + gx * step;
+          const cy = pad + gy * step;
+          html += `<circle cx="${cx}" cy="${cy}" r="2.6" fill="#94a3b8" />`;
+        }
+      }
+
+      // Highlight polygon vertices
+      shape.points.forEach(([x, y]) => {
+        const cx = pad + x * step;
+        const cy = pad + y * step;
+        html += `<circle cx="${cx}" cy="${cy}" r="5" fill="#0369a1" stroke="#ffffff" stroke-width="1.5" />`;
+      });
+
+      svg.innerHTML = html;
+    }
+
+    // ==================== RENDER GAME VIEW ====================
+    function renderGame() {
+      const lvl = state.currentLevel;
+      const idx = state.currentIndex;
+      const levelData = LEVELS[lvl];
+      const shape = levelData.shapes[idx];
+      const qState = state.progress[lvl][idx];
+      const correctCat = getCategory(shape);
+
+      // Update live score
+      document.getElementById('liveScoreValue').textContent = state.liveScore;
+
+      // Update level tabs styling
+      document.querySelectorAll('.level-tab').forEach(tab => {
+        const isCurrent = tab.dataset.level === lvl;
+        tab.className = isCurrent
+          ? 'level-tab px-3 py-1.5 rounded-xl text-xs font-bold border bg-sky-600 text-white border-sky-700 shadow-xs transition'
+          : 'level-tab px-3 py-1.5 rounded-xl text-xs font-bold border bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200 transition';
+      });
+
+      // Progress text
+      const answeredCount = state.progress[lvl].filter(q => q.answered).length;
+      document.getElementById('levelProgressText').textContent = `Question ${idx + 1} of 10 • ${answeredCount}/10 Answered`;
+      document.getElementById('questionBadge').textContent = `${levelData.badge} • Shape ${idx + 1} / 10`;
+
+      // Move Left / Move Right buttons
+      document.getElementById('moveLeftBtn').disabled = idx === 0;
+      const rightBtn = document.getElementById('moveRightBtn');
+      rightBtn.textContent = idx === 9 ? 'Finish Level 🏆' : 'Move Right →';
+
+      // Question Dots Strip
+      const dotsEl = document.getElementById('questionDots');
+      dotsEl.innerHTML = '';
+      state.progress[lvl].forEach((item, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = i + 1;
+        let cls = 'w-7 h-7 rounded-full text-xs font-bold border transition ';
+        if (i === idx) {
+          cls += 'ring-2 ring-sky-500 ring-offset-1 ';
+        }
+        if (item.answered) {
+          cls += item.correct
+            ? 'bg-emerald-500 text-white border-emerald-600'
+            : 'bg-rose-500 text-white border-rose-600';
+        } else {
+          cls += i === idx
+            ? 'bg-sky-600 text-white border-sky-700'
+            : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300';
+        }
+        btn.className = cls;
+        btn.addEventListener('click', () => {
+          playClickSound();
+          state.currentIndex = i;
+          renderGame();
+        });
+        dotsEl.appendChild(btn);
+      });
+
+      // Hint Banner & Button
+      const hintBanner = document.getElementById('hintBanner');
+      const hintBtn = document.getElementById('hintBtn');
+      if (qState.hintUsed) {
+        document.getElementById('hintText').textContent = shape.hint;
+        hintBanner.classList.remove('hidden');
+        hintBtn.disabled = true;
+        hintBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      } else {
+        hintBanner.classList.add('hidden');
+        hintBtn.disabled = qState.answered;
+        hintBtn.classList.toggle('opacity-50', qState.answered);
+        hintBtn.classList.toggle('cursor-not-allowed', qState.answered);
+      }
+
+      // Render Grid
+      renderDottedGrid(shape);
+
+      // Feedback Banner
+      const feedbackEl = document.getElementById('answerFeedback');
+      if (qState.answered) {
+        feedbackEl.classList.remove('hidden');
+        if (qState.correct) {
+          feedbackEl.className = 'mb-4 px-4 py-3 rounded-2xl text-xs sm:text-sm font-semibold border text-center bg-emerald-50 text-emerald-800 border-emerald-200';
+          feedbackEl.textContent = `✅ Correct! This is a ${shape.name} (${shape.points.length} sides) → ${CATEGORY_NAMES[correctCat]}. (+${qState.pointsEarned} pts)`;
+        } else {
+          feedbackEl.className = 'mb-4 px-4 py-3 rounded-2xl text-xs sm:text-sm font-semibold border text-center bg-rose-50 text-rose-800 border-rose-200';
+          feedbackEl.textContent = `❌ Not quite! This ${shape.name} has ${shape.points.length} sides, so it belongs to ${CATEGORY_NAMES[correctCat]}. (0 pts earned, -1 live score)`;
+        }
+      } else {
+        feedbackEl.classList.add('hidden');
+      }
+
+      // Option Buttons
+      document.querySelectorAll('.option-btn').forEach(btn => {
+        const cat = btn.dataset.cat;
+        btn.disabled = qState.answered;
+        btn.classList.remove(
+          'ring-2', 'ring-emerald-500', 'bg-emerald-100', 'border-emerald-500',
+          'ring-rose-500', 'bg-rose-100', 'border-rose-500', 'opacity-60'
+        );
+        if (qState.answered) {
+          if (cat === correctCat) {
+            btn.classList.add('ring-2', 'ring-emerald-500', 'bg-emerald-100', 'border-emerald-500');
+          } else if (cat === qState.selected && !qState.correct) {
+            btn.classList.add('ring-2', 'ring-rose-500', 'bg-rose-100', 'border-rose-500');
+          } else {
+            btn.classList.add('opacity-60');
+          }
+        }
+      });
+    }
+
+    // ==================== ANSWER HANDLING ====================
+    function handleAnswer(selectedCat) {
+      const lvl = state.currentLevel;
+      const idx = state.currentIndex;
+      const qState = state.progress[lvl][idx];
+      if (qState.answered) return;
+
+      const shape = LEVELS[lvl].shapes[idx];
+      const correctCat = getCategory(shape);
+      const isCorrect = selectedCat === correctCat;
+
+      qState.answered = true;
+      qState.selected = selectedCat;
+      qState.correct = isCorrect;
+
+      if (isCorrect) {
+        const pts = qState.hintUsed ? 1 : 2;
+        qState.pointsEarned = pts;
+        state.liveScore += pts;
+        playCorrectSound();
+      } else {
+        qState.pointsEarned = 0;
+        state.liveScore = Math.max(0, state.liveScore - 1);
+        playWrongSound();
+      }
+
+      popLiveScore();
+      renderGame();
+    }
+
+    // ==================== SCOREBOARD ====================
+    function showScoreboard() {
+      document.getElementById('gameScreen').classList.add('hidden');
+      document.getElementById('scoreboardScreen').classList.remove('hidden');
+
+      document.getElementById('scorePlayerName').textContent = state.playerName;
+      document.getElementById('totalScoreDisplay').textContent = state.liveScore;
+
+      ['bronze', 'silver', 'gold'].forEach(lvl => {
+        const arr = state.progress[lvl];
+        const pts = arr.reduce((sum, q) => sum + q.pointsEarned, 0);
+        const correctCount = arr.filter(q => q.correct).length;
+        const answeredCount = arr.filter(q => q.answered).length;
+
+        document.getElementById(`${lvl}Points`).textContent = pts;
+        document.getElementById(`${lvl}Correct`).textContent = correctCount;
+        document.getElementById(`${lvl}DoneBadge`).textContent = `${answeredCount}/10`;
+      });
+    }
+
+    function openLevel(lvl) {
+      state.currentLevel = lvl;
+      state.currentIndex = 0;
+      document.getElementById('scoreboardScreen').classList.add('hidden');
+      document.getElementById('gameScreen').classList.remove('hidden');
+      renderGame();
+    }
+
+    // ==================== EVENT LISTENERS ====================
+    document.getElementById('startGameBtn').addEventListener('click', () => {
+      const nameVal = document.getElementById('playerNameInput').value.trim();
+      const errEl = document.getElementById('nameErrorMsg');
+      if (!nameVal) {
+        errEl.classList.remove('hidden');
+        document.getElementById('playerNameInput').focus();
+        return;
+      }
+      errEl.classList.add('hidden');
+      state.playerName = nameVal;
+      document.getElementById('playerNameDisplay').textContent = nameVal;
+      playClickSound();
+      document.getElementById('welcomeScreen').classList.add('hidden');
+      document.getElementById('gameScreen').classList.remove('hidden');
+      renderGame();
+    });
+
+    document.getElementById('playerNameInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        document.getElementById('startGameBtn').click();
+      }
+    });
+
+    document.querySelectorAll('.level-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        playClickSound();
+        openLevel(tab.dataset.level);
+      });
+    });
+
+    document.getElementById('moveLeftBtn').addEventListener('click', () => {
+      if (state.currentIndex > 0) {
+        playClickSound();
+        state.currentIndex -= 1;
+        renderGame();
+      }
+    });
+
+    document.getElementById('moveRightBtn').addEventListener('click', () => {
+      playClickSound();
+      if (state.currentIndex < 9) {
+        state.currentIndex += 1;
+        renderGame();
+      } else {
+        showScoreboard();
+      }
+    });
+
+    document.getElementById('hintBtn').addEventListener('click', () => {
+      const qState = state.progress[state.currentLevel][state.currentIndex];
+      if (qState.answered || qState.hintUsed) return;
+      playClickSound();
+      qState.hintUsed = true;
+      renderGame();
+    });
+
+    document.querySelectorAll('.option-btn').forEach(btn => {
+      btn.addEventListener('click', () => handleAnswer(btn.dataset.cat));
+    });
+
+    document.getElementById('scoreboardNavBtn').addEventListener('click', () => {
+      playClickSound();
+      showScoreboard();
+    });
+
+    document.querySelectorAll('.go-level-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        playClickSound();
+        openLevel(btn.dataset.goLevel);
+      });
+    });
+
+    document.getElementById('backToGameBtn').addEventListener('click', () => {
+      playClickSound();
+      document.getElementById('scoreboardScreen').classList.add('hidden');
+      document.getElementById('gameScreen').classList.remove('hidden');
+      renderGame();
+    });
+
+    document.getElementById('muteBtn').addEventListener('click', () => {
+      state.muted = !state.muted;
+      document.getElementById('muteBtn').textContent = state.muted ? '🔇' : '🔊';
+    });
+
+    document.getElementById('resetAllBtn').addEventListener('click', () => {
+      playClickSound();
+      state.liveScore = 0;
+      state.currentLevel = 'bronze';
+      state.currentIndex = 0;
+      ['bronze', 'silver', 'gold'].forEach(lvl => {
+        state.progress[lvl] = Array.from({ length: 10 }, () => ({
+          answered: false, selected: null, correct: false, hintUsed: false, pointsEarned: 0
+        }));
+      });
+      document.getElementById('scoreboardScreen').classList.add('hidden');
+      document.getElementById('gameScreen').classList.remove('hidden');
+      renderGame();
+    });
+
+    // Keyboard Left/Right navigation inside game
+    document.addEventListener('keydown', (e) => {
+      if (document.getElementById('gameScreen').classList.contains('hidden')) return;
+      if (e.key === 'ArrowLeft') document.getElementById('moveLeftBtn').click();
+      if (e.key === 'ArrowRight') document.getElementById('moveRightBtn').click();
+    });
+
+    // Init snowflakes
+    spawnSnowflakes();
+  </script>
+</body>
+</html>
